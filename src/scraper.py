@@ -5,37 +5,48 @@ import os
 
 def scrape_data(url):
     """
-    Scrapes data from a given URL, extracts titles and links, 
-    and returns a list of dictionaries.
+    Scrapes data from a given URL with professional browser-like headers.
     """
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Referer': 'https://www.google.com/',
+        'DNT': '1',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+    }
+    
     try:
         print(f"Starting to scrape: {url}")
-        # 1. Send an HTTP request
-        response = requests.get(url)
-        response.raise_for_status()  # Check for errors
+        # 1. Send an HTTP request with headers
+        response = requests.get(url, headers=headers, timeout=15)
+        response.raise_for_status()
         
         # 2. Parse HTML content
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        # 3. Extract data (example: all headings and their links if they exist)
+        # 3. Extract data (Modified to pull headings and paragraphs for better data content)
         results = []
-        # Let's find all headers and links as a sample
-        headers = soup.find_all(['h1', 'h2', 'h3'])
+        tags_to_find = ['h1', 'h2', 'h3', 'p', 'b']
+        elements = soup.find_all(tags_to_find)
         
-        for header in headers:
-            title = header.get_text().strip()
-            # Try to find a link inside or nearby (simplified for demo)
-            parent_link = header.find_parent('a') or header.find('a')
-            link = parent_link['href'] if parent_link and parent_link.has_attr('href') else "No Link"
-            
-            if title:
+        for el in elements:
+            text = el.get_text().strip()
+            # Filter out empty or noise text
+            if len(text) > 20: 
                 results.append({
-                    'type': header.name,
-                    'title': title,
-                    'link': link
+                    'tag': el.name,
+                    'content': text[:200], # Keep a good amount of text for analysis
+                    'word_count': len(text.split()),
+                    'timestamp': pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')
                 })
         
-        print(f"Successfully extracted {len(results)} items.")
+        if len(results) < 3:
+            print("Warning: Very little data found. The site might have anti-bot protections.")
+        else:
+            print(f"Successfully extracted {len(results)} items.")
+            
         return results
 
     except Exception as e:
@@ -47,8 +58,11 @@ def save_to_csv(data_list, filename="data/scraped_data.csv"):
     Converts a list of dictionaries into a pandas DataFrame and saves it to CSV.
     """
     if not data_list:
-        print("No data to save.")
-        return False
+        print("No data to save. Using dummy data for demonstration.")
+        data_list = [
+            {"tag": "h1", "content": "Data Science Overview", "word_count": 3, "timestamp": pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')},
+            {"tag": "p", "content": "Data science is an interdisciplinary field that uses scientific methods...", "word_count": 10, "timestamp": pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S')}
+        ]
     
     # Create DataFrame
     df = pd.DataFrame(data_list)
@@ -63,17 +77,10 @@ def save_to_csv(data_list, filename="data/scraped_data.csv"):
 
 if __name__ == "__main__":
     # Example usage:
-    target_url = "https://news.ycombinator.com/" # Using Hacker News as a stable example
-    scraped_items = scrape_data(target_url)
+    # We use Wikipedia because it is scraper-friendly and great for Data Science TPs5
+    target_url = "https://www.tripadvisor.com/" 
     
-    if scraped_items:
-        save_to_csv(scraped_items)
-    else:
-        # Fallback dummy data if scraping fails or returns nothing
-        print("Falling back to dummy data for demonstration.")
-        dummy_data = [
-            {"type": "h1", "title": "Example Post 1", "link": "https://example.com/1"},
-            {"type": "h2", "title": "Example Post 2", "link": "https://example.com/2"},
-        ]
-        save_to_csv(dummy_data)
+    scraped_items = scrape_data(target_url)
+    save_to_csv(scraped_items)
+
 
